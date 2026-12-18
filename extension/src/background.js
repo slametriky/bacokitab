@@ -1,4 +1,5 @@
 const MENU_ANALYZE = 'bacokitab-analyze-selection';
+const MENU_SCREENSHOT = 'bacokitab-screenshot-page';
 
 async function reinjectContentScripts() {
   if (!chrome.scripting?.executeScript || !chrome.tabs?.query) return;
@@ -43,6 +44,11 @@ chrome.runtime.onInstalled.addListener(() => {
       id: MENU_ANALYZE,
       title: "Analisa I'rab di BacoKitab",
       contexts: ['selection'],
+    });
+    chrome.contextMenus.create({
+      id: MENU_SCREENSHOT,
+      title: 'Screenshot Area (OCR) ke BacoKitab',
+      contexts: ['page', 'image'],
     });
   });
 
@@ -103,7 +109,6 @@ async function createFloatingPopup(anchorWindowId) {
 async function openExtensionWithPayload(payload, windowId, preferSidePanel = false) {
   await chrome.storage.local.set({ bacokitab_pending_action: payload });
 
-  // 1. Jika Side Panel sedang terbuka, langsung kirim teks ke Side Panel tersebut
   if (await hasOpenSidePanel()) {
     try {
       const ack = await chrome.runtime.sendMessage({
@@ -116,7 +121,6 @@ async function openExtensionWithPayload(payload, windowId, preferSidePanel = fal
     }
   }
 
-  // 2. Untuk Context Menu (punya user gesture asli), coba buka Side Panel
   if (preferSidePanel && windowId && chrome.sidePanel?.open) {
     try {
       await chrome.sidePanel.open({ windowId });
@@ -126,23 +130,165 @@ async function openExtensionWithPayload(payload, windowId, preferSidePanel = fal
     }
   }
 
-  // 3. Buka jendela popup mengambang BacoKitab yang selalu tampil di depan
   await createFloatingPopup(windowId);
 }
 
+async function findTargetBrowserTab(preferredWindowId) {
+  if (preferredWindowId) {
+    try {
+      const win = await chrome.windows.get(preferredWindowId, { populate: true });
+      if (win?.type === 'normal') {
+        const activeTab = win.tabs?.find((t) => t.active);
+        if (activeTab) return { win, tab: activeTab };
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const lastNormal = await chrome.windows.getLastFocused({
+    windowTypes: ['normal'],
+    populate: true,
+  }).catch(() => null);
+
+  if (lastNormal) {
+    const activeTab = lastNormal.tabs?.find((t) => t.active);
+    if (activeTab) return { win: lastNormal, tab: activeTab };
+  }
+
+  const allNormals = await chrome.windows.getAll({
+    windowTypes: ['normal'],
+    populate: true,
+  });
+
+  for (const win of allNormals) {
+    const activeTab = win.tabs?.find((t) => t.active);
+    if (activeTab) return { win, tab: activeTab };
+  }
+
+  return null;
+}
+
+async function startScreenshotCapture({ windowId, returnMode = 'floating', senderTab = null }) {
+  let targetWinId = windowId;
+  let targetTab = senderTab;
+
+  if (!targetTab || !targetWinId) {
+    const found = await findTargetBrowserTab(windowId);
+    if (!found) {
+      throw new Error('Tidak ada tab browser aktif yang bisa di-screenshot.');
+    }
+    targetWinId = found.win.id;
+    targetTab = found.tab;
+  }
+
+  const url = targetTab?.url || '';
+  if (url.startsWith('chrome://') || url.startsWith('edge://') || url.startsWith('chrome-extension://')) {
+    throw new Error('Halaman sistem Chrome tidak dapat di-screenshot. Buka halaman web atau PDF terlebih dahulu.');
+  }
+
+  // Capture visible tab pixels (works on HTML pages AND Chrome PDF Viewer!)
+  let dataUrl = '';
+  try {
+    dataUrl = await chrome.tabs.captureVisibleTab(targetWinId, { format: 'png' });
+  } catch (err) {
+    if (url.startsWith('file://')) {
+      throw new Error("Untuk PDF lokal (file://), aktifkan 'Allow access to file URLs' di halaman detail ekstensi chrome://extensions.");
+    }
+    throw new Error(err?.message || 'Gagal mengambil screenshot layar.');
+  }
+
+  await chrome.storage.local.set({
+    bacokitab_screenshot_draft: {
+      dataUrl,
+      sourceTabId: targetTab.id,
+      sourceWindowId: targetWinId,
+      returnMode,
+      createdAt: Date.now(),
+    },
+  });
+
+  if (returnMode === 'floating' || returnMode === 'popup') {
+    await closeExistingFloatingPopups();
+  }
+
+  await chrome.tabs.create({
+    windowId: targetWinId,
+    url: chrome.runtime.getURL('capture.html'),
+    active: true,
+    index: typeof targetTab.index === 'number' ? targetTab.index + 1 : undefined,
+  });
+}
+
+async function restoreAfterCapture(captureTabId, sourceTabId, sourceWindowId, returnMode, ocrPayload = null) {
+  if (ocrPayload) {
+    await chrome.storage.local.set({ bacokitab_pending_ocr: ocrPayload });
+  }
+
+  if (sourceTabId) {
+    await chrome.tabs.update(sourceTabId, { active: true }).catch(() => {});
+  }
+  if (sourceWindowId) {
+    await chrome.windows.update(sourceWindowId, { focused: true }).catch(() => {});
+  }
+  if (captureTabId) {
+    await chrome.tabs.remove(captureTabId).catch(() => {});
+  }
+
+  if (!ocrPayload) return;
+
+  if (await hasOpenSidePanel()) {
+    try {
+      const ack = await chrome.runtime.sendMessage({
+        type: 'BACOKITAB_PENDING_OCR',
+        payload: ocrPayload,
+      });
+      if (ack?.received) return;
+    } catch {
+      // fallback below
+    }
+  }
+
+  if (returnMode === 'sidepanel' && sourceWindowId && chrome.sidePanel?.open) {
+    try {
+      await chrome.sidePanel.open({ windowId: sourceWindowId });
+      return;
+    } catch {
+      // fallback to floating popup
+    }
+  }
+
+  await createFloatingPopup(sourceWindowId);
+}
+
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId !== MENU_ANALYZE) return;
-  const selected = (info.selectionText || '').trim();
-  if (!selected) return;
+  if (info.menuItemId === MENU_ANALYZE) {
+    const selected = (info.selectionText || '').trim();
+    if (!selected) return;
 
-  const payload = {
-    action: 'analyze',
-    text: selected,
-    autoAnalyze: false,
-    timestamp: Date.now(),
-  };
+    const payload = {
+      action: 'analyze',
+      text: selected,
+      autoAnalyze: false,
+      timestamp: Date.now(),
+    };
 
-  await openExtensionWithPayload(payload, tab?.windowId, true);
+    await openExtensionWithPayload(payload, tab?.windowId, true);
+    return;
+  }
+
+  if (info.menuItemId === MENU_SCREENSHOT) {
+    try {
+      const sideOpen = await hasOpenSidePanel();
+      await startScreenshotCapture({
+        windowId: tab?.windowId,
+        returnMode: sideOpen ? 'sidepanel' : 'floating',
+        senderTab: tab,
+      });
+    } catch (err) {
+      console.warn('Screenshot gagal:', err?.message || err);
+    }
+  }
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -161,6 +307,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     };
 
     openExtensionWithPayload(payload, sender?.tab?.windowId, false)
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+
+  if (message?.type === 'BACOKITAB_START_SCREENSHOT') {
+    startScreenshotCapture({
+      windowId: message.windowId,
+      returnMode: message.returnMode || 'popup',
+    })
+      .then(() => sendResponse({ ok: true }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Gagal memulai screenshot.' }));
+    return true;
+  }
+
+  if (message?.type === 'BACOKITAB_SCREENSHOT_CROPPED') {
+    const ocrPayload = {
+      imageDataUrl: message.imageDataUrl,
+      timestamp: Date.now(),
+    };
+    restoreAfterCapture(
+      sender?.tab?.id,
+      message.sourceTabId,
+      message.sourceWindowId,
+      message.returnMode,
+      ocrPayload
+    )
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+
+  if (message?.type === 'BACOKITAB_CANCEL_SCREENSHOT') {
+    restoreAfterCapture(
+      sender?.tab?.id,
+      message.sourceTabId,
+      message.sourceWindowId,
+      message.returnMode,
+      null
+    )
       .then(() => sendResponse({ ok: true }))
       .catch(() => sendResponse({ ok: false }));
     return true;

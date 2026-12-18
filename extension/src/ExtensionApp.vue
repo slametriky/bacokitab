@@ -67,6 +67,7 @@
             ref="analisaTabRef"
             :tokenStats="tokenStats"
             :isSidePanel="mode !== 'popup'"
+            :panelMode="mode"
             @refresh-stats="refreshTokenStats"
           />
         </div>
@@ -153,10 +154,27 @@ const processPendingAction = async (payload) => {
 
 const checkStoredPendingAction = async () => {
   if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
-  const data = await chrome.storage.local.get(['bacokitab_pending_action']);
+  const data = await chrome.storage.local.get(['bacokitab_pending_action', 'bacokitab_pending_ocr']);
+
+  if (data?.bacokitab_pending_ocr) {
+    await processPendingOcr(data.bacokitab_pending_ocr);
+  }
   if (data?.bacokitab_pending_action) {
     await processPendingAction(data.bacokitab_pending_action);
   }
+};
+
+const processPendingOcr = async (payload) => {
+  if (!payload?.imageDataUrl || !user.value) return;
+  if (payload.timestamp && Date.now() - payload.timestamp > 120000) return;
+
+  if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+    await chrome.storage.local.remove(['bacokitab_pending_ocr']);
+  }
+
+  activeTab.value = 'analisa';
+  await nextTick();
+  await analisaTabRef.value?.runOcrFromDataUrl(payload.imageDataUrl);
 };
 
 const onLoggedIn = async () => {
@@ -198,6 +216,14 @@ const openWebApp = () => {
 const handleRuntimeMessage = (message, _sender, sendResponse) => {
   if (message?.type === 'BACOKITAB_PENDING_ACTION' && message.payload) {
     processPendingAction(message.payload);
+    if (typeof sendResponse === 'function') {
+      sendResponse({ received: true });
+    }
+    return;
+  }
+
+  if (message?.type === 'BACOKITAB_PENDING_OCR' && message.payload) {
+    processPendingOcr(message.payload);
     if (typeof sendResponse === 'function') {
       sendResponse({ received: true });
     }

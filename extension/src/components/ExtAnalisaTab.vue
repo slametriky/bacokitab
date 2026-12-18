@@ -36,12 +36,14 @@
     <!-- Textarea Box -->
     <div class="relative">
       <textarea
+        ref="textareaRef"
         v-model="inputText"
+        @input="adjustTextareaHeight"
         @paste="handlePaste"
         dir="auto"
         :maxlength="maxCharacters"
         :class="[
-          'w-full min-h-[120px] p-3.5 rounded-xl border border-primary/20 bg-white dark:bg-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent placeholder:text-gray-400 resize-y dark:text-white outline-none transition-colors',
+          'w-full min-h-[120px] p-3.5 rounded-xl border border-primary/20 bg-white focus:ring-2 focus:ring-primary focus:border-transparent placeholder:text-gray-400 resize-none overflow-hidden outline-none transition-colors',
           isArabicText ? 'arabic-text text-lg leading-[2.2rem]' : 'text-sm'
         ]"
         placeholder="Ketik / tempel kalimat Arab di sini, atau paste gambar kitab (Ctrl+V) untuk OCR..."
@@ -59,6 +61,19 @@
       <!-- Toolbar under textarea -->
       <div class="flex items-center justify-between mt-1.5 px-0.5">
         <div class="flex items-center gap-1.5">
+          <!-- Screenshot Area (Works on PDF & Webpages) -->
+          <button
+            type="button"
+            @click="startScreenshot"
+            :disabled="isOcrLoading || isStartingScreenshot || (tokenStats?.isLimitReached ?? false)"
+            class="px-2.5 py-1.5 text-primary bg-primary/5 hover:bg-primary/15 rounded-lg border border-primary/20 flex items-center gap-1 text-[11px] font-bold disabled:opacity-50 transition-colors"
+            title="Screenshot / Print Screen area PDF atau halaman web untuk OCR"
+          >
+            <span v-if="isStartingScreenshot" class="material-symbols-outlined animate-spin text-base">progress_activity</span>
+            <span v-else class="material-symbols-outlined text-base">screenshot_region</span>
+            <span>Screenshot</span>
+          </button>
+
           <!-- Upload OCR (best in sidepanel so popup won't auto-close on file dialog) -->
           <button
             v-if="isSidePanel"
@@ -140,7 +155,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch, nextTick, onMounted } from 'vue';
 import ExtResultView from './ExtResultView.vue';
 import { analyzeText, extractOcrFromBase64 } from '../extApi.js';
 import { user, saveAnalysisToHistory } from '../extSupabase.js';
@@ -148,6 +163,7 @@ import { user, saveAnalysisToHistory } from '../extSupabase.js';
 const props = defineProps({
   tokenStats: { type: Object, default: null },
   isSidePanel: { type: Boolean, default: false },
+  panelMode: { type: String, default: 'popup' },
 });
 
 const emit = defineEmits(['refresh-stats']);
@@ -156,12 +172,33 @@ const inputText = ref('');
 const isShortIrab = ref(true);
 const isLoading = ref(false);
 const isOcrLoading = ref(false);
+const isStartingScreenshot = ref(false);
 const errorMsg = ref('');
 const result = ref(null);
 const ocrFileInput = ref(null);
+const textareaRef = ref(null);
 
 const isArabicText = computed(() => /[\u0600-\u06FF]/.test(inputText.value));
 const maxCharacters = computed(() => (props.tokenStats?.isPremium ? 1000 : 400));
+
+const adjustTextareaHeight = () => {
+  const el = textareaRef.value;
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${Math.max(el.scrollHeight, 120)}px`;
+};
+
+watch([inputText, isArabicText], () => {
+  nextTick(() => {
+    adjustTextareaHeight();
+  });
+});
+
+onMounted(() => {
+  nextTick(() => {
+    adjustTextareaHeight();
+  });
+});
 
 const setTextAndOptionallyAnalyze = (text, autoRun = false) => {
   const clean = (text || '').trim().slice(0, maxCharacters.value);
@@ -178,7 +215,54 @@ const showResultDirectly = (savedResult, rawInput = '') => {
   result.value = savedResult;
 };
 
-defineExpose({ setTextAndOptionallyAnalyze, showResultDirectly });
+const runOcrFromDataUrl = async (dataUrl) => {
+  if (!dataUrl) return;
+  if (props.tokenStats?.isLimitReached) {
+    errorMsg.value = 'Limit token habis. Tidak dapat memproses OCR.';
+    return;
+  }
+
+  isOcrLoading.value = true;
+  errorMsg.value = '';
+  result.value = null;
+
+  try {
+    const extracted = await extractOcrFromBase64(dataUrl);
+    inputText.value = extracted.trim().slice(0, maxCharacters.value);
+    emit('refresh-stats');
+  } catch (err) {
+    errorMsg.value = err?.message || 'Gagal mengekstrak teks dari hasil screenshot.';
+  } finally {
+    isOcrLoading.value = false;
+  }
+};
+
+const startScreenshot = async () => {
+  if (isStartingScreenshot.value || isOcrLoading.value) return;
+  if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
+    errorMsg.value = 'Fitur screenshot hanya tersedia di Chrome Extension.';
+    return;
+  }
+
+  isStartingScreenshot.value = true;
+  errorMsg.value = '';
+
+  try {
+    const res = await chrome.runtime.sendMessage({
+      type: 'BACOKITAB_START_SCREENSHOT',
+      returnMode: props.panelMode === 'sidepanel' ? 'sidepanel' : 'floating',
+    });
+    if (res && res.ok === false) {
+      errorMsg.value = res.error || 'Gagal memulai screenshot.';
+    }
+  } catch (err) {
+    errorMsg.value = err?.message || 'Gagal memulai screenshot.';
+  } finally {
+    isStartingScreenshot.value = false;
+  }
+};
+
+defineExpose({ setTextAndOptionallyAnalyze, showResultDirectly, runOcrFromDataUrl });
 
 const runAnalysis = async () => {
   const text = inputText.value.trim();

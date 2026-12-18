@@ -75,7 +75,7 @@
           >
             <span v-if="loadingWordIndex === selectedWordIndex" class="material-symbols-outlined text-sm animate-spin">progress_activity</span>
             <span v-else class="material-symbols-outlined text-sm">info</span>
-            <span>Detail Shorof</span>
+            <span>Detail</span>
           </button>
           <span class="arabic-text text-xl font-bold text-amber-300" dir="rtl">{{ selectedWord.kata }}</span>
         </div>

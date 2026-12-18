@@ -62,6 +62,8 @@
     "activeTab"
   ],
   "host_permissions": [
+    "http://*/*",
+    "https://*/*",
     "https://bacokitab.web.id/*",
     "https://*.bacokitab.web.id/*",
     "https://rphqffirevenrkmznhjg.supabase.co/*",

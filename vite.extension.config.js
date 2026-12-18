@@ -22,6 +22,7 @@ export default defineConfig({
       input: {
         popup: resolve(__dirname, 'extension/popup.html'),
         sidepanel: resolve(__dirname, 'extension/sidepanel.html'),
+        capture: resolve(__dirname, 'extension/capture.html'),
         background: resolve(__dirname, 'extension/src/background.js'),
         'content-sync': resolve(__dirname, 'extension/src/content-sync.js'),
         'content-selection': resolve(__dirname, 'extension/src/content-selection.js'),
