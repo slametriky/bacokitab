@@ -33,14 +33,14 @@ const monthlyPackages = [
     id: "monthly-30k",
     price: 10000,
     dailyTokens: 30000,
-    durationLabel: "Aktif 1 bulan",
+    durationLabel: "Aktif 30 hari",
     isRecommended: false,
   },
   {
     id: "monthly-50k",
     price: 15000,
     dailyTokens: 50000,
-    durationLabel: "Aktif 1 bulan",
+    durationLabel: "Aktif 30 hari",
     isRecommended: true,
   },
 ];
@@ -177,16 +177,24 @@ const menus = [
             <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
               <span class="material-symbols-outlined text-[22px] sm:text-2xl">workspace_premium</span>
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 space-y-1">
               <h2 class="text-sm sm:text-lg font-extrabold text-gray-900 dark:text-white leading-snug">
                 <template v-if="isPromoCollapsed">
-                  Promo Paket Bulanan &amp; Token
+                  Promo Paket 30 Hari &amp; Token
                   <span v-if="lowestPriceText" class="text-blue-600 dark:text-blue-400">mulai {{ lowestPriceText }}</span>
                 </template>
                 <template v-else>
-                  Pilih Paket Bulanan atau Token Sekali Beli
+                  Pilih Paket 30 Hari atau Token Sekali Beli
                 </template>
               </h2>
+              <div v-if="!isPromoCollapsed" class="flex flex-wrap items-center gap-1.5">
+                <FwbBadge type="green" size="xs" class="font-medium py-0.5">
+                  <template #icon>
+                    <span class="material-symbols-outlined text-[13px] mr-1">check_circle</span>
+                  </template>
+                  Analisa sampai 1.000 karakter (untuk semua paket)
+                </FwbBadge>
+              </div>
             </div>
           </div>
 
@@ -216,11 +224,11 @@ const menus = [
               <div class="flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-[18px] text-cyan-600 dark:text-cyan-400">calendar_month</span>
                 <h3 class="text-xs sm:text-sm font-extrabold text-gray-800 dark:text-gray-100 uppercase tracking-wide">
-                  Paket Bulanan (Kuota Harian)
+                  Paket 30 Hari (Kuota Harian)
                 </h3>
               </div>
               <FwbBadge type="indigo" size="xs" class="font-bold">
-                Aktif 1 Bulan
+                Aktif 30 Hari
               </FwbBadge>
             </div>
 
@@ -242,7 +250,7 @@ const menus = [
                         <span class="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">
                           Rp {{ mPkg.price.toLocaleString("id-ID") }}
                         </span>
-                        <span class="text-[11px] font-medium text-gray-500 dark:text-gray-400">/ bulan</span>
+                        <span class="text-[11px] font-medium text-gray-500 dark:text-gray-400">/ 30 hari</span>
                       </div>
                       <FwbBadge
                         v-if="mPkg.isRecommended"
@@ -283,16 +291,27 @@ const menus = [
 
           <!-- Section 2: Paket Token Premium (Sekali Beli) -->
           <div class="space-y-2.5 pt-4 border-t border-gray-100 dark:border-gray-700">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-[18px] text-blue-600 dark:text-blue-400">generating_tokens</span>
-                <h3 class="text-xs sm:text-sm font-extrabold text-gray-800 dark:text-gray-100 uppercase tracking-wide">
-                  Paket Token Premium
-                </h3>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[18px] text-blue-600 dark:text-blue-400">generating_tokens</span>
+                  <h3 class="text-xs sm:text-sm font-extrabold text-gray-800 dark:text-gray-100 uppercase tracking-wide">
+                    Paket Token Premium
+                  </h3>
+                </div>
+                <FwbBadge type="yellow" size="xs" class="font-bold">
+                  Sekali Beli
+                </FwbBadge>
               </div>
-              <FwbBadge type="yellow" size="xs" class="font-bold">
-                Sekali Beli
-              </FwbBadge>
+
+              <div class="flex flex-wrap gap-1.5">
+                <FwbBadge type="default" size="xs" class="font-medium py-0.5">
+                  <template #icon>
+                    <span class="material-symbols-outlined text-[13px] mr-1">auto_awesome</span>
+                  </template>
+                  Analisa I'rab lebih akurat
+                </FwbBadge>
+              </div>
             </div>
 
             <!-- Loading State -->
