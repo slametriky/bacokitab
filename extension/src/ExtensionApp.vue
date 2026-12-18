@@ -47,6 +47,34 @@
       </div>
     </header>
 
+    <!-- Update Available Banner -->
+    <div
+      v-if="updateInfo"
+      class="shrink-0 bg-amber-50 border-b border-amber-200 px-3.5 py-2 flex items-center justify-between gap-2 text-xs"
+    >
+      <div class="flex items-center gap-1.5 min-w-0 text-amber-900">
+        <span class="material-symbols-outlined text-base text-amber-600 shrink-0">system_update_alt</span>
+        <span class="truncate font-semibold">
+          Update v{{ updateInfo.version }} tersedia
+        </span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          @click="openUpdateDownload"
+          class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] transition-colors"
+        >
+          Download
+        </button>
+        <button
+          @click="dismissUpdateBanner"
+          class="p-1 text-amber-600 hover:text-amber-900 rounded"
+          title="Tutup pemberitahuan"
+        >
+          <span class="material-symbols-outlined text-sm">close</span>
+        </button>
+      </div>
+    </div>
+
     <!-- Loading Auth -->
     <div v-if="!isAuthReady" class="flex-1 flex items-center justify-center">
       <span class="material-symbols-outlined animate-spin text-3xl text-primary">progress_activity</span>
@@ -126,6 +154,100 @@ const tabs = [
 const activeTab = ref('analisa');
 const tokenStats = ref(null);
 const analisaTabRef = ref(null);
+const updateInfo = ref(null);
+
+const VERSION_CHECK_URL = 'https://bacokitab.web.id/extension-version.json';
+const UPDATE_CHECK_STORAGE_KEY = 'bacokitab_ext_update_state';
+const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
+
+const compareSemver = (remote = '0.0.0', local = '0.0.0') => {
+  const rParts = String(remote).split('.').map((n) => parseInt(n, 10) || 0);
+  const lParts = String(local).split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(rParts.length, lParts.length);
+  for (let i = 0; i < len; i++) {
+    const r = rParts[i] || 0;
+    const l = lParts[i] || 0;
+    if (r > l) return 1;
+    if (r < l) return -1;
+  }
+  return 0;
+};
+
+const checkExtensionUpdate = async () => {
+  if (typeof chrome === 'undefined' || !chrome.runtime?.getManifest) return;
+  try {
+    const localVersion = chrome.runtime.getManifest().version || '1.0.0';
+    let cachedState = {};
+    if (chrome.storage?.local) {
+      const res = await chrome.storage.local.get([UPDATE_CHECK_STORAGE_KEY]);
+      cachedState = res?.[UPDATE_CHECK_STORAGE_KEY] || {};
+    }
+
+    const now = Date.now();
+    if (
+      cachedState.checkedAt &&
+      now - cachedState.checkedAt < UPDATE_CHECK_INTERVAL_MS &&
+      cachedState.remoteData?.version
+    ) {
+      const cachedVer = cachedState.remoteData.version;
+      if (
+        compareSemver(cachedVer, localVersion) > 0 &&
+        cachedState.dismissedVersion !== cachedVer
+      ) {
+        updateInfo.value = cachedState.remoteData;
+      }
+      return;
+    }
+
+    const resp = await fetch(VERSION_CHECK_URL, { cache: 'no-store' });
+    if (!resp.ok) return;
+    const remoteData = await resp.json();
+
+    if (chrome.storage?.local) {
+      await chrome.storage.local.set({
+        [UPDATE_CHECK_STORAGE_KEY]: {
+          ...cachedState,
+          checkedAt: now,
+          remoteData,
+        },
+      });
+    }
+
+    if (
+      remoteData?.version &&
+      compareSemver(remoteData.version, localVersion) > 0 &&
+      cachedState.dismissedVersion !== remoteData.version
+    ) {
+      updateInfo.value = remoteData;
+    }
+  } catch {
+    // Abaikan jika offline / gagal cek versi
+  }
+};
+
+const openUpdateDownload = () => {
+  const url = updateInfo.value?.guideUrl || updateInfo.value?.downloadUrl || 'https://bacokitab.web.id/ekstensi';
+  if (typeof chrome !== 'undefined' && chrome.tabs?.create) {
+    chrome.tabs.create({ url });
+  } else {
+    window.open(url, '_blank');
+  }
+};
+
+const dismissUpdateBanner = async () => {
+  const dismissedVer = updateInfo.value?.version;
+  updateInfo.value = null;
+  if (dismissedVer && typeof chrome !== 'undefined' && chrome.storage?.local) {
+    const res = await chrome.storage.local.get([UPDATE_CHECK_STORAGE_KEY]);
+    const prev = res?.[UPDATE_CHECK_STORAGE_KEY] || {};
+    await chrome.storage.local.set({
+      [UPDATE_CHECK_STORAGE_KEY]: {
+        ...prev,
+        dismissedVersion: dismissedVer,
+      },
+    });
+  }
+};
 
 const canUseSidePanel =
   typeof chrome !== 'undefined' && typeof chrome.sidePanel?.open === 'function';
@@ -233,6 +355,7 @@ const handleRuntimeMessage = (message, _sender, sendResponse) => {
 onMounted(async () => {
   document.documentElement.classList.remove('dark');
 
+  checkExtensionUpdate();
   await initAuth();
   if (user.value) {
     await refreshTokenStats();

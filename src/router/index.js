@@ -18,6 +18,7 @@ import KitabLibraryPage from '../components/KitabLibraryPage.vue';
 import KitabReaderPage from '../components/KitabReaderPage.vue';
 import TurathLibraryPage from '../components/TurathLibraryPage.vue';
 import TurathReaderPage from '../components/TurathReaderPage.vue';
+import ExtensionDownloadPage from '../components/ExtensionDownloadPage.vue';
 import { supabase } from '../lib/supabase.js';
 import { trackPageView } from '../lib/analytics.js';
 
@@ -75,6 +76,11 @@ const routes = [
     path: '/about',
     name: 'About',
     component: AboutPage,
+  },
+  {
+    path: '/ekstensi',
+    name: 'ExtensionDownload',
+    component: ExtensionDownloadPage,
   },
   {
     path: '/login',

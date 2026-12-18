@@ -87,7 +87,8 @@ export default defineConfig({
       },
       workbox: {
         maximumFileSizeToCacheInBytes: 5000000,
-        navigateFallbackDenylist: [/^\/api\//],
+        globIgnores: ['downloads/**', 'extension-version.json'],
+        navigateFallbackDenylist: [/^\/api\//, /^\/downloads\//, /^\/extension-version\.json$/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

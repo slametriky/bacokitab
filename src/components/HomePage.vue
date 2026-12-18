@@ -59,6 +59,14 @@ const menus = [
       "bg-rose-50/80 border border-rose-100 text-rose-600 dark:bg-rose-950/40 dark:border-rose-900/40 dark:text-rose-400",
   },
   {
+    title: "Ekstensi Chrome",
+    description: "Pasang ekstensi Chrome untuk analisa teks web & screenshot PDF instan.",
+    icon: "extension",
+    link: "/ekstensi",
+    color:
+      "bg-sky-50/80 border border-sky-100 text-sky-600 dark:bg-sky-950/40 dark:border-sky-900/40 dark:text-sky-400",
+  },
+  {
     title: "Support",
     description: "Butuh bantuan atau punya saran? Silahkan hubungi Developer.",
     icon: "support_agent",
