@@ -16,7 +16,7 @@ useHead({
 
 const tokenPackages = ref([]);
 const isLoadingPromo = ref(true);
-const isPromoCollapsed = ref(false);
+const isPromoCollapsed = ref(true);
 const showAllPackagesMobile = ref(false);
 
 const loadDashboardTokenData = async () => {
@@ -82,7 +82,8 @@ const buyPackage = (pkg) => {
 };
 
 onMounted(() => {
-  isPromoCollapsed.value = sessionStorage.getItem("bacokitab_promo_collapsed") === "1";
+  const saved = sessionStorage.getItem("bacokitab_promo_collapsed");
+  isPromoCollapsed.value = saved === null ? true : saved === "1";
   loadDashboardTokenData();
 });
 
@@ -172,8 +173,14 @@ const menus = [
         class="!max-w-none w-full !rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-md"
       >
         <!-- Flowbite Card Header -->
-        <div class="p-4 sm:p-5 bg-gradient-to-r from-blue-50 via-indigo-50/70 to-amber-50/70 dark:from-gray-800 dark:via-gray-800 dark:to-gray-900 border-b border-gray-100 dark:border-gray-700 flex items-start sm:items-center justify-between gap-3">
-          <div class="flex items-start sm:items-center gap-3 min-w-0">
+        <div
+          @click="togglePromoCollapse"
+          :class="[
+            'p-4 sm:p-5 bg-gradient-to-r from-blue-50 via-indigo-50/70 to-amber-50/70 dark:from-gray-800 dark:via-gray-800 dark:to-gray-900 flex items-center justify-between gap-3 cursor-pointer select-none',
+            !isPromoCollapsed ? 'border-b border-gray-100 dark:border-gray-700' : ''
+          ]"
+        >
+          <div class="flex items-center gap-3 min-w-0">
             <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
               <span class="material-symbols-outlined text-[22px] sm:text-2xl">workspace_premium</span>
             </div>
@@ -202,10 +209,11 @@ const menus = [
             color="alternative"
             size="xs"
             pill
-            @click="togglePromoCollapse"
+            @click.stop="togglePromoCollapse"
             class="shrink-0 inline-flex items-center gap-1"
             :aria-expanded="!isPromoCollapsed"
           >
+            <span class="sm:hidden">{{ isPromoCollapsed ? "Lihat" : "Tutup" }}</span>
             <span class="hidden sm:inline">{{ isPromoCollapsed ? "Lihat Paket" : "Ringkas" }}</span>
             <span
               class="material-symbols-outlined text-[18px] transition-transform duration-200"
