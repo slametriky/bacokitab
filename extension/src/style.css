@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'liga';
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  vertical-align: middle;
+}
+
+.arabic-text {
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  line-height: 2.3;
+}
+
+.ext-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.ext-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ext-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(37, 99, 235, 0.2);
+  border-radius: 9999px;
+}
+
+.ext-scrollbar:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(37, 99, 235, 0.45);
+}
