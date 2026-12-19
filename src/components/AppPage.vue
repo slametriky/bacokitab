@@ -29,7 +29,8 @@ useHead({
 
 const isLoading = ref(false);
 const result = ref(null);
-const hasAnalyzedBefore = ref(false);
+const analysisCount = ref(0);
+const REVIEW_TRIGGER_AFTER_ANALYSES = 4;
 const reviewSubmitted = ref(false);
 const showReviewModal = ref(false);
 const reviewSource = ref("");
@@ -37,6 +38,7 @@ const reviewFeedback = ref("");
 const pendingAnalyzeText = ref("");
 const pendingAnalyzeIsShort = ref(true);
 const GUEST_REVIEW_KEY = "bacokitab_review_submitted_guest";
+const GUEST_ANALYZE_COUNT_KEY = "bacokitab_analysis_count_guest";
 const HAS_ANALYZED_KEY = "bacokitab_has_analyzed_guest";
 const showToast = ref(false);
 const toastMessage = ref("");
@@ -74,7 +76,8 @@ const runAnalyze = async (text, isShort) => {
   try {
     const response = await analyzeText(text, isShort);
     result.value = { ...response, isShort };
-    hasAnalyzedBefore.value = true;
+    analysisCount.value += 1;
+    localStorage.setItem(GUEST_ANALYZE_COUNT_KEY, String(analysisCount.value));
     localStorage.setItem(HAS_ANALYZED_KEY, "1");
     
     // Save to history if logged in
@@ -90,7 +93,7 @@ const runAnalyze = async (text, isShort) => {
 };
 
 const handleAnalyze = async (text, isShort) => {
-  if (hasAnalyzedBefore.value && !reviewSubmitted.value) {
+  if (analysisCount.value >= REVIEW_TRIGGER_AFTER_ANALYSES && !reviewSubmitted.value) {
     pendingAnalyzeText.value = text;
     pendingAnalyzeIsShort.value = isShort;
     showReviewModal.value = true;
@@ -103,14 +106,19 @@ const handleAnalyze = async (text, isShort) => {
 const refreshReviewStatus = async () => {
   if (user.value?.id) {
     reviewSubmitted.value = await hasUserReview(user.value.id);
-    const history = await getAnalysisHistory(user.value.id, 0, 1);
-    hasAnalyzedBefore.value = history && history.length > 0;
+    const history = await getAnalysisHistory(user.value.id, 0, REVIEW_TRIGGER_AFTER_ANALYSES);
+    analysisCount.value = history ? history.length : 0;
     tokenStats.value = await getUserTokenStats();
     return;
   }
   tokenStats.value = null;
   reviewSubmitted.value = localStorage.getItem(GUEST_REVIEW_KEY) === "1";
-  hasAnalyzedBefore.value = localStorage.getItem(HAS_ANALYZED_KEY) === "1";
+  const storedCount = parseInt(localStorage.getItem(GUEST_ANALYZE_COUNT_KEY) || "", 10);
+  if (!Number.isNaN(storedCount)) {
+    analysisCount.value = storedCount;
+  } else {
+    analysisCount.value = localStorage.getItem(HAS_ANALYZED_KEY) === "1" ? 1 : 0;
+  }
 };
 
 const triggerToast = (message) => {
