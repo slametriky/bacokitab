@@ -184,7 +184,7 @@ const menus = [
             <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
               <span class="material-symbols-outlined text-[22px] sm:text-2xl">workspace_premium</span>
             </div>
-            <div class="min-w-0 space-y-1">
+            <div class="min-w-0 space-y-0.5">
               <h2 class="text-sm sm:text-lg font-extrabold text-gray-900 dark:text-white leading-snug">
                 <template v-if="isPromoCollapsed">
                   Promo Paket 30 Hari &amp; Token
@@ -194,14 +194,13 @@ const menus = [
                   Pilih Paket 30 Hari atau Token Sekali Beli
                 </template>
               </h2>
-              <div v-if="!isPromoCollapsed" class="flex flex-wrap items-center gap-1.5">
-                <FwbBadge type="green" size="xs" class="font-medium py-0.5">
-                  <template #icon>
-                    <span class="material-symbols-outlined text-[13px] mr-1">check_circle</span>
-                  </template>
-                  Analisa sampai 1.000 karakter (untuk semua paket)
-                </FwbBadge>
-              </div>
+              <p
+                v-if="!isPromoCollapsed"
+                class="text-xs text-gray-600 dark:text-gray-300 flex items-center gap-1 leading-snug"
+              >
+                <span class="material-symbols-outlined text-[14px] text-emerald-600 dark:text-emerald-400 shrink-0">check_circle</span>
+                <span>Analisa sampai 1.000 karakter untuk semua paket</span>
+              </p>
             </div>
           </div>
 
@@ -312,14 +311,10 @@ const menus = [
                 </FwbBadge>
               </div>
 
-              <div class="flex flex-wrap gap-1.5">
-                <FwbBadge type="default" size="xs" class="font-medium py-0.5">
-                  <template #icon>
-                    <span class="material-symbols-outlined text-[13px] mr-1">auto_awesome</span>
-                  </template>
-                  Analisa I'rab lebih akurat
-                </FwbBadge>
-              </div>
+              <p class="text-xs text-gray-600 dark:text-gray-300 flex items-center gap-1 leading-snug">
+                <span class="material-symbols-outlined text-[14px] text-blue-600 dark:text-blue-400 shrink-0">auto_awesome</span>
+                <span>Analisa I'rab lebih akurat</span>
+              </p>
             </div>
 
             <!-- Loading State -->
